@@ -221,10 +221,10 @@ const visInc=()=>S.inc.filter(i=>seeAll()||i.by===S.cfg.user);
 /* ===== النسخة الاحتياطية في قوقل درايف (عبر قائمة المشاركة، دون تسجيل) =====
    الملف بامتداد txt لأن أندرويد لا يقبل مشاركة ملفات json، والاسترجاع يقبل الامتدادين */
 const bkAge=()=>S.cfg.lastBk?Math.floor((Date.now()-new Date(S.cfg.lastBk+'T12:00'))/864e5):null;
-const bkDue=()=>(S.inc.length>0||S.students.length>0)&&(bkAge()===null||bkAge()>=7);
-async function backupNow(){
+const bkDue=()=>S.inc.length>0&&(bkAge()===null||bkAge()>=7);
+async function backupNow(pre){
  const prev=S.cfg.lastBk;S.cfg.lastBk=today();
- const name='نسخة-السلوك-والمواظبة-'+today()+'.txt',txt=JSON.stringify(S);
+ const name=(pre||'نسخة-السلوك-والمواظبة-'+today())+'.txt',txt=JSON.stringify(S);
  let f=null;try{f=new File([txt],name,{type:'text/plain'})}catch(e){}
  if(f&&navigator.canShare&&navigator.canShare({files:[f]})){
   try{await navigator.share({files:[f],title:'نسخة السلوك والمواظبة'});save();toast('تم حفظ النسخة');return true}
@@ -237,6 +237,27 @@ const bkHelp=()=>{openM(`<h2>حفظ النسخة في قوقل درايف</h2>
  <h3>الاسترجاع على جوال جديد</h3><ol><li>افتح البرنامج، ثم الإعدادات، ثم «استرجاع من ملف».</li><li>اختر «تصفح» ثم Google Drive، ثم أحدث ملف نسخة.</li></ol>
  <p class="mute">يلزم أن يكون تطبيق Google Drive مثبتاً على الجوال ومسجلاً فيه بحسابك. يذكّرك البرنامج كل أسبوع إن لم تحفظ نسخة.</p>
  <button class="btn p" id="hOk">حسناً</button>`);$('hOk').onclick=closeM};
+/* ===== إنهاء العام الدراسي: أرشيف ثم حذف، بثلاثة خيارات ===== */
+const hYear=()=>{try{return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{year:'numeric'}).format(new Date()).replace(/\D/g,'')}catch(e){return today().slice(0,4)}};
+function yearEnd(){
+ let arc=false,mode='promote';const y=hYear();
+ const draw=()=>{openM(`<h2>إنهاء العام الدراسي</h2>
+ <h3>١. حفظ أرشيف العام</h3><p class="mute">ملف واحد فيه كل رصد العام وصوره وتوقيعاته، يُحفظ في درايف باسم «أرشيف-السلوك-والمواظبة-${y}». يمكن فتحه لاحقاً من «استرجاع من ملف» عند الحاجة.</p>
+ ${arc?'<p><span class="tag">تم حفظ الأرشيف ✓</span></p>':'<button class="btn p" id="yArc">حفظ الأرشيف الآن</button>'}
+ <h3>٢. ماذا يُحذف؟</h3><div class="chips" id="yM">${[['promote','حذف الرصد وترفيع الطلاب للصف التالي'],['keep','حذف الرصد وإبقاء قائمة الطلاب كما هي'],['all','حذف كل شيء (الطلاب والرصد)']].map(([k,t])=>`<button class="chip ${k===mode?'on':''}" data-y="${k}">${t}</button>`).join('')}</div>
+ <p class="mute">${{promote:'يُحذف الرصد والغياب والتعويض والملاحظات والصور، ويُنقل كل طالب للصف التالي، ويُحذف طلاب الصف السادس لتخرجهم.',keep:'يُحذف الرصد والغياب والتعويض والملاحظات والصور، وتبقى أسماء الطلاب وصفوفهم.',all:'يُحذف كل شيء عدا بيانات المدرسة والمستخدم.'}[mode]}</p>
+ <h3>٣. التأكيد</h3>${arc?'':'<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="yNo" style="width:22px;min-height:0">لا أحتاج أرشيفاً، احذف دون حفظ</label>'}
+ <label>اكتب كلمة «حذف» للتأكيد</label><input id="yW" autocomplete="off">
+ <div class="row" style="margin-top:12px"><button class="btn w" id="yGo">حذف بيانات العام</button><button class="btn" id="yX">إلغاء</button></div>`);
+  if($('yArc'))$('yArc').onclick=async()=>{if(await backupNow('أرشيف-السلوك-والمواظبة-'+y)){arc=true;draw()}};
+  $('yM').onclick=e=>{const b=e.target.closest('[data-y]');if(b){mode=b.dataset.y;draw()}};
+  $('yX').onclick=closeM;
+  $('yGo').onclick=()=>{if(!arc&&!($('yNo')&&$('yNo').checked))return toast('احفظ الأرشيف أولاً، أو اختر الحذف دون أرشيف');if($('yW').value.trim()!=='حذف')return toast('اكتب كلمة «حذف» للتأكيد');
+   S.inc=[];S.comp=[];
+   if(mode==='all')S.students=[];
+   else{S.students.forEach(s=>s.notes=[]);if(mode==='promote')S.students=S.students.filter(s=>+s.grade<6).map(s=>({...s,grade:(+s.grade||0)+1}))}
+   S.cfg.lastBk=null;save();closeM();toast('تم حذف بيانات العام');go('home')}};
+ draw()}
 function bkBanner(){
  if(bkDue()){const a=bkAge();return `<div class="demo" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px"><b>${a===null?'لم تحفظ نسخة احتياطية بعد.':'مضى '+a+' يوماً على آخر نسخة.'}</b> احفظها في قوقل درايف حتى لا تضيع بياناتك إذا تغيّر الجوال أو مُسحت بيانات المتصفح.</span><button class="btn w s" id="hBk" style="flex:none">حفظ نسخة الآن</button></div>`}
  return `<div class="demo" style="background:var(--pri2);color:var(--pri)">بياناتك محفوظة على جهازك ولا تُرسل لأي جهة.${S.cfg.lastBk?' آخر نسخة احتياطية: '+esc(hijri(S.cfg.lastBk))+'.':''}</div>`}
@@ -293,6 +314,7 @@ function vSettings(){
  <div class="row"><button class="btn p" id="bkS">حفظ نسخة الآن</button><button class="btn" id="bkL">استرجاع من ملف</button></div>
  <button class="btn s" id="bkH" style="margin-top:8px">كيف أحفظها في درايف وأسترجعها؟</button>
  <input type="file" id="bkF" accept=".txt,.json,text/plain,application/json" style="display:none"></div>
+ <div class="card"><h2>إنهاء العام الدراسي</h2><p class="mute">في نهاية العام: احفظ نسخة أرشيف للعام في درايف، ثم احذف بيانات العام من هذا الجهاز لتبدأ العام الجديد نظيفاً.</p><button class="btn w" id="yEnd">إنهاء العام وحذف بياناته</button></div>
  <div class="card"><h2>بيانات العرض</h2><div class="row"><button class="btn" id="sDemo">تحميل بيانات تجريبية</button><button class="btn" id="sReset">مسح كل البيانات</button></div></div>`;
  let role=c.role;const note=()=>$('roleNote').textContent={t:'المعلم: يرصد المخالفة ويتخذ إجراءات المعلم (الإجراءات الثلاثة الأولى للدرجة الأولى)، ويحيل غيرها للإدارة.',w:'الوكيل: يتخذ جميع الإجراءات بما فيها إجراءات المعلم، وينفذ الحسم ويطبع النماذج.',m:'المدير: صلاحيات الوكيل كاملة مع الاعتماد.',g:'الموجه: يرى الحالات ويكتب ملاحظاته، ولا يشارك في الحسم (المادة 28).'}[role];note();usage().then(u=>{if(u&&$('use'))$('use').textContent+=' — '+u});
  $('sRole').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;role=b.dataset.r;$('sRole').querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b));note()};
@@ -301,6 +323,7 @@ function vSettings(){
  $('bkH').onclick=bkHelp;
  $('bkL').onclick=()=>$('bkF').click();
  $('bkF').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.cfg||!Array.isArray(d.students))throw 0;openM(`<h2>استرجاع النسخة؟</h2><p>تحتوي ${d.students.length} طالب و${d.inc.length} رصد${d.cfg.lastBk?'، محفوظة بتاريخ '+esc(hijri(d.cfg.lastBk)):''}. ستحل محل البيانات الحالية على هذا الجهاز.</p><div class="row"><button class="btn w" id="ry">استرجاع</button><button class="btn" id="rn">إلغاء</button></div>`);$('ry').onclick=()=>{S=d;save();closeM();toast('تم الاسترجاع');go('home')};$('rn').onclick=closeM}catch(x){toast('الملف غير صالح')}};r.readAsText(f);e.target.value=''};
+ $('yEnd').onclick=yearEnd;
  $('sDemo').onclick=()=>{loadDemo();save();toast('تم تحميل بيانات تجريبية');go('home')};
  $('sReset').onclick=()=>openM(`<h2>مسح كل البيانات؟</h2><p>سيُحذف كل الطلاب والرصد من هذا الجهاز ولا يمكن التراجع.</p><div class="row"><button class="btn w" id="y">نعم، امسح</button><button class="btn" id="n">إلغاء</button></div>`)||($('y').onclick=()=>{const k=S.cfg;S=fresh();S.cfg=k;save();closeM();toast('تم المسح');go('home')},$('n').onclick=closeM);
 }
