@@ -267,7 +267,7 @@ function vHome(){
  const L=visInc(),wk=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
  const week=L.filter(i=>i.date>=wk).length;
  const rep=new Set(L.filter(i=>i.type==='b'&&i.n>1).map(i=>i.sid)).size;
- const pend=L.filter(i=>i.type==='b'&&i.steps&&i.done.length<i.steps.length).length;
+ const pend=L.filter(i=>i.type==='b'&&!i.hide&&i.steps&&i.done.length<i.steps.length).length;
  const rec=[...L].sort((a,b)=>b.ts-a.ts).slice(0,8);
  $('v').innerHTML=`${bkBanner()}
  <div class="grid" style="margin-bottom:12px"><div class="stat"><b>${week}</b><span>رصد هذا الأسبوع</span></div><div class="stat"><b>${rep}</b><span>طلاب لديهم تكرار</span></div><div class="stat"><b>${pend}</b><span>إجراءات لم تكتمل</span></div></div>
@@ -316,7 +316,7 @@ function vSettings(){
  <input type="file" id="bkF" accept=".txt,.json,text/plain,application/json" style="display:none"></div>
  <div class="card"><h2>إنهاء العام الدراسي</h2><p class="mute">في نهاية العام: احفظ نسخة أرشيف للعام في درايف، ثم احذف بيانات العام من هذا الجهاز لتبدأ العام الجديد نظيفاً.</p><button class="btn w" id="yEnd">إنهاء العام وحذف بياناته</button></div>
  <div class="card"><h2>بيانات العرض</h2><div class="row"><button class="btn" id="sDemo">تحميل بيانات تجريبية</button><button class="btn" id="sReset">مسح كل البيانات</button></div></div>`;
- let role=c.role;const note=()=>$('roleNote').textContent={t:'المعلم: يرصد المخالفة ويتخذ إجراءات المعلم (الإجراءات الثلاثة الأولى للدرجة الأولى)، ويحيل غيرها للإدارة.',w:'الوكيل: يتخذ جميع الإجراءات بما فيها إجراءات المعلم، وينفذ الحسم ويطبع النماذج.',m:'المدير: صلاحيات الوكيل كاملة مع الاعتماد.',g:'الموجه: يرى الحالات ويكتب ملاحظاته، ولا يشارك في الحسم (المادة 28).'}[role];note();usage().then(u=>{if(u&&$('use'))$('use').textContent+=' — '+u});
+ let role=c.role;const note=()=>$('roleNote').textContent={t:'المعلم: يرصد المخالفة ويتخذ إجراءات المعلم (الإجراءات الثلاثة الأولى للدرجة الأولى)، ويحيل غيرها للإدارة.',w:'الوكيل: يتخذ جميع الإجراءات بما فيها إجراءات المعلم، وينفذ الحسم ويطبع النماذج.',m:'المدير: صلاحيات الوكيل كاملة مع الاعتماد.',g:'الموجه: يرى الحالات ويكتب ملاحظاته، ولا يشارك في الحسم (المادة 28).'}[role];note();usage().then(u=>{if(u&&$('use'))$('use').textContent+=' — '+u+(navigator.serviceWorker&&navigator.serviceWorker.controller?' — جاهز للعمل دون إنترنت ✓':'')});
  $('sRole').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;role=b.dataset.r;$('sRole').querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b));note()};
  $('sSave').onclick=()=>{Object.assign(c,{school:$('sSchool').value.trim(),idara:$('sIdara').value.trim(),wakeel:$('sWakeel').value.trim(),mudeer:$('sMudeer').value.trim(),user:$('sUser').value.trim(),role});if(!c.user){toast('اكتب اسم المستخدم');return}save();toast('تم الحفظ');go('home')};
  $('bkS').onclick=async()=>{if(await backupNow()){const y=window.scrollY;vSettings();window.scrollTo(0,y)}};
@@ -420,6 +420,7 @@ function vAdd(mode){
  <details><summary>كتابة باليد أو توقيع</summary><div class="chips" style="margin:6px 0" id="hW"><button class="chip on" data-w="المعلم">بخط المعلم</button><button class="chip" data-w="الطالب">بخط الطالب</button><button class="chip" data-w="ولي الأمر">بخط ولي الأمر</button></div><canvas class="pad" id="pad"></canvas><button class="btn s" id="pClr" style="margin-top:6px">مسح اللوحة</button></details>
  <details><summary>إرفاق صورة (ورقة موقعة أو شكوى)</summary><input type="file" id="aI" accept="image/*" capture="environment" multiple><div class="thumbs" id="aTh"></div></details></div>
  <div class="proc" id="live" aria-live="polite"></div>
+ ${!abs&&canExec()?'<label style="display:flex;gap:8px;align-items:center;margin:0 0 10px;color:var(--ink);font-size:15px"><input type="checkbox" id="aH" style="width:22px;height:22px;min-height:0;flex:none">تعهد فقط: إخفاء قائمة الإجراءات وفتح نموذج التعهد مباشرة</label>':''}
  <button class="btn p big" id="aGo">${abs?'حفظ الغياب وعرض الإجراء':'حفظ وعرض الإجراء المطلوب'}</button>`;
  $('mB').onclick=()=>vAdd();$('mA').onclick=()=>vAdd('abs');
  const sIn=$('aS'),match=()=>S.students.find(s=>sIn.value===`${s.name} — ${GR[s.grade]} / ${s.cls}`)||S.students.find(s=>s.name===sIn.value.trim());
@@ -444,7 +445,7 @@ function vAdd(mode){
   if(deg==='x'&&!prob){L.className='proc';L.innerHTML='<div class="mute">العرض الفوري</div><h2>صف المشكلة ليظهر الإجراء</h2>';return}
   const p=planB({sid,deg,xdeg,prob}),g=G[deg==='x'?xdeg:deg],hot=['3','4','s4','s5'].includes(deg==='x'?xdeg:deg);
   L.className='proc'+(hot?' hot':'');
-  L.innerHTML=`<div class="mute">العرض الفوري${R()==='t'?' — إجراءات المعلم':''}: ما سيحدث عند الحفظ${s?' — '+esc(s.name):' (طالب جديد)'}</div><h2>${p.pi<0?'خارج الدليل: يُرفع للوكيل للتصنيف':(g.procs.length>1?'الإجراء '+ORD[p.pi]:'الإجراء')+' — المرة '+(NTH[p.n]||p.n)}</h2>${p.ded?`<p><b>الحسم:</b> ${['','درجة واحدة','درجتان'][p.ded]||p.ded+' درجات'} من السلوك الإيجابي</p>`:''}<ul class="steps">${p.steps.map(x=>`<li><span>• ${esc(x)}</span></li>`).join('')}</ul>`};
+  L.innerHTML=`<div class="mute">العرض الفوري${R()==='t'?' — إجراءات المعلم':''}: ما سيحدث عند الحفظ${s?' — '+esc(s.name):' (طالب جديد)'}</div><h2>${p.pi<0?'خارج الدليل: يُرفع للوكيل للتصنيف':(g.procs.length>1?'الإجراء '+ORD[p.pi]:'الإجراء')+' — المرة '+(NTH[p.n]||p.n)}</h2>${p.ded?`<p><b>${$('aH')&&$('aH').checked?'مستحق للحسم (تذكير دون تنفيذ)':'الحسم'}:</b> ${['','درجة واحدة','درجتان'][p.ded]||p.ded+' درجات'} من السلوك الإيجابي</p>`:''}<ul class="steps">${p.steps.map(x=>`<li><span>• ${esc(x)}</span></li>`).join('')}</ul>`};
  $('v').addEventListener('input',live);$('v').addEventListener('change',live);$('v').addEventListener('click',()=>setTimeout(live));
  setTimeout(live);
  $('aGo').onclick=()=>{
@@ -452,7 +453,7 @@ function vAdd(mode){
   let s=match();
   if(!s){const nm=sIn.value.split('—')[0].trim();if(!nm)return toast('اختر الطالب أو اكتب اسمه');s=addStudent(nm,+$('aG').value,$('aC').value)}
   const hand=pad&&!pad.empty?[{by:hw,src:pad.data()}]:[];
-  const base={sid:s.id,date:$('aDt').value||today(),notes:$('aN').value.trim(),by:S.cfg.user,hand,imgs};
+  const base={sid:s.id,date:$('aDt').value||today(),notes:$('aN').value.trim(),by:S.cfg.user,hand,imgs,hide:!!($('aH')&&$('aH').checked)};
   let inc;
   if(abs){const days=Math.max(1,parseInt($('aD').value)||1);inc=recordA({...base,days,exc})}
   else if(deg==='x'){const p=$('aX').value.trim();if(!p)return toast('صف المشكلة');inc=recordB({...base,deg:'x',xdeg:$('aXd').value,prob:p,period:$('aP').value,place:$('aPl').value.trim(),witness:$('aW').value.trim()})}
@@ -469,12 +470,15 @@ function vResult(id){
   :i.pi<0?'مشكلة خارج الدليل — بانتظار تصنيف الوكيل':`${G[i.deg==='x'?i.xdeg:i.deg].procs.length>1?'الإجراء '+ORD[i.pi]:'الإجراء'} — المرة ${['','الأولى','الثانية','الثالثة','الرابعة','الخامسة'][i.n]||i.n}`;
  $('v').innerHTML=`<div class="proc ${hot?'hot':''}"><div class="mute">${esc(s.name)} · ${clsLabel(s)}</div><h2>${esc(head)}</h2>
  <div>${i.type==='a'?'<span class="tag x">مواظبة</span>':degTag(i.deg)} ${i.type==='b'?esc(i.prob):''}</div>
- ${i.ded?`<p><b>الحسم${i.who==='t'?' (من صلاحية الإدارة)':''}:</b> ${i.ded} ${i.type==='a'?'من درجات المواظبة':'من السلوك الإيجابي'} مع تمكينه من فرص التعويض</p>`:isQual(s)?'<p class="mute">الصف الأول والثاني: تقدير كيفي دون حسم.</p>':''}
+ ${i.ded&&i.hide?`<p><b>مستحق للحسم:</b> ${i.ded} من السلوك الإيجابي — لم يُنفذ (تعهد فقط)، ويبقى للتذكير ويُطبق عند الحاجة</p>`:i.ded?`<p><b>الحسم${i.who==='t'?' (من صلاحية الإدارة)':''}:</b> ${i.ded} ${i.type==='a'?'من درجات المواظبة':'من السلوك الإيجابي'} مع تمكينه من فرص التعويض</p>`:isQual(s)?'<p class="mute">الصف الأول والثاني: تقدير كيفي دون حسم.</p>':''}
+ ${i.type==='b'&&canExec()?`<div class="row" style="margin-top:8px"><button class="btn s" id="tgH" style="flex:none">${i.hide?'إظهار الإجراءات':'إخفاء الإجراءات (تعهد فقط)'}</button></div>`:''}
+ ${i.hide?'<p style="margin:8px 0 0"><b>تعهد فقط:</b> الإجراءات مخفية، ويُكتفى بأخذ تعهد خطي على الطالب. الرصد محسوب في التكرار.</p>':''}
+ <div style="display:${i.hide?'none':'block'}">
  <ul class="steps" id="stp">${i.steps.map((x,k)=>`<li class="${i.done.includes(k)?'ok':''}"><input type="checkbox" data-k="${k}" ${i.done.includes(k)?'checked':''} ><span>${esc(x)}</span></li>`).join('')}</ul>
  ${i.admin?`<details style="margin-top:8px"><summary>للاطلاع: ما ستتخذه إدارة المدرسة</summary><ul>${i.admin.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}
  ${i.common.length?`<p class="mute" style="margin-top:8px">في جميع الإجراءات: ${i.common.map(esc).join('، ')}</p>`:''}
- </div>
- <div class="card"><h2>إجراءات إضافية <span class="mute">(اختياري)</span></h2>
+ </div></div>
+ <div class="card" style="display:${i.hide?'none':'block'}"><h2>إجراءات إضافية <span class="mute">(اختياري)</span></h2>
  ${(i.extra||[]).length?`<ul class="steps" id="exL">${i.extra.map((x,k)=>`<li class="${x.ok?'ok':''}"><input type="checkbox" data-x="${k}" ${x.ok?'checked':''} ${canExec()?'':'disabled'}><span>${esc(x.t)} <small class="mute">— ${esc(x.by)}</small></span>${canExec()?`<button class="btn s" data-del="${k}" style="flex:none;min-height:32px" aria-label="حذف">✕</button>`:''}</li>`).join('')}</ul>`:'<p class="mute">لم تُضف إجراءات بعد.</p>'}
  ${canExec()||R()==='t'?`<div class="chips" id="exP" style="margin-top:8px">${EXTRA.map(x=>`<button class="chip" data-p="${esc(x)}">+ ${esc(x)}</button>`).join('')}</div>
  <div class="row" style="margin-top:8px"><input id="exT" placeholder="أو اكتب إجراءً آخر"><button class="btn" id="exA" style="flex:0 0 auto">إضافة</button></div>`:''}</div>
@@ -484,6 +488,7 @@ function vResult(id){
  <div class="row"><button class="btn p" id="toF">ملف الطالب</button><button class="btn" id="again">رصد آخر</button></div>`;
  $('stp').onchange=e=>{const k=+e.target.dataset.k;i.done=e.target.checked?[...new Set([...i.done,k])]:i.done.filter(x=>x!==k);i.doneBy=S.cfg.user;save();e.target.closest('li').classList.toggle('ok',e.target.checked)};
  const re=()=>{const y=window.scrollY;vResult(i.id);window.scrollTo(0,y)};
+ if($('tgH'))$('tgH').onclick=()=>{i.hide=!i.hide;save();re()};
  const addX=t=>{t=t.trim();if(!t)return;if(/إفطار|فسحة|فسحه|طرد|إخراج|اخراج|خارج الفصل|نسخ|ضرب|إيذاء|ايذاء|سخرية|استهزاء|إقصاء/.test(t)){openM(`<h2>إجراء غير مسموح</h2><p>«${esc(t)}» من الممارسات غير التربوية التي يمنعها الدليل (المادة 28، الفقرة 29): مثل الإيذاء الجسدي أو النفسي، والحرمان من وجبة الإفطار، وتكليف الطالب بنسخ الواجب كعقاب، والسخرية منه، وإقصائه خارج الصف.</p><button class="btn p" id="wOk">حسناً</button>`);$('wOk').onclick=closeM;return}(i.extra=i.extra||[]).push({t,by:S.cfg.user,ok:false});save();re()};
  if($('exP')){$('exP').onclick=e=>{const b=e.target.closest('[data-p]');if(b)addX(b.dataset.p)};$('exA').onclick=()=>addX($('exT').value)}
  if($('exL'))$('exL').onclick=e=>{const c=e.target.closest('[data-x]'),d=e.target.closest('[data-del]');if(c){i.extra[+c.dataset.x].ok=c.checked;save();c.closest('li').classList.toggle('ok',c.checked)}if(d){i.extra.splice(+d.dataset.del,1);save();re()}};
@@ -499,7 +504,7 @@ function vResult(id){
 
 /* ===== ملف الطالب ===== */
 const scores=sid=>{const s=stu(sid),L=S.inc.filter(i=>i.sid===sid);
- const bd=L.filter(i=>i.type==='b').reduce((a,i)=>a+i.ded,0),cp=S.comp.filter(c=>c.sid===sid).reduce((a,c)=>a+c.pts,0),ad=L.filter(i=>i.type==='a').reduce((a,i)=>a+i.ded,0);
+ const bd=L.filter(i=>i.type==='b').reduce((a,i)=>a+(i.hide?0:i.ded),0),cp=S.comp.filter(c=>c.sid===sid).reduce((a,c)=>a+c.pts,0),ad=L.filter(i=>i.type==='a').reduce((a,i)=>a+i.ded,0);
  return{q:isQual(s),beh:Math.max(0,Math.min(100,80-bd+cp)),bd,cp,att:Math.max(0,100-ad),ad}};
 const ring=(v,lab,col)=>`<div style="text-align:center"><div class="ring" style="background:conic-gradient(${col} ${v}%,#e6ecea 0)"><div class="ring" style="width:66px;height:66px;background:#fff">${v}</div></div><div class="mute">${lab}</div></div>`;
 function vFile(sid){
@@ -507,7 +512,7 @@ function vFile(sid){
  const L=S.inc.filter(i=>i.sid===sid&&(seeAll()||i.by===S.cfg.user)).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
  const C=S.comp.filter(c=>c.sid===sid),N=(s.notes||[]),sc=scores(sid);
  const ev=[...L.map(i=>({d:i.date,ts:i.ts,h:`<div class="e b${esc(String(i.type==='a'?1:(i.deg==='x'?i.xdeg||1:i.deg)).replace('s',''))}" data-i="${i.id}" style="cursor:pointer"><div class="row" style="justify-content:space-between"><b style="flex:none">${i.type==='a'?`غياب ${i.exc?'بعذر':'بدون عذر'} — ${i.days} يوم`:esc(i.prob)}</b>${i.type==='a'?'<span class="tag x" style="flex:none">مواظبة</span>':degTag(i.deg)}</div>
- <div class="mute">${esc(hijri(i.date))} · رصد: ${esc(i.by)}${i.ded?` · حسم ${i.ded}`:''} · الإجراءات ${i.done.length}/${i.steps.length}</div>${i.notes?`<div>${esc(i.notes)}</div>`:''}
+ <div class="mute">${esc(hijri(i.date))} · رصد: ${esc(i.by)}${i.ded?(i.hide?` · مستحق للحسم ${i.ded}`:` · حسم ${i.ded}`):''} · ${i.hide?'تعهد فقط':`الإجراءات ${i.done.length}/${i.steps.length}`}</div>${i.notes?`<div>${esc(i.notes)}</div>`:''}
  ${i.hand.length||i.imgs.length?`<div class="thumbs">${i.hand.map(h=>`<img src="${h.src}" alt="بخط ${esc(h.by)}" title="بخط ${esc(h.by)}">`).join('')}${i.imgs.map(u=>`<img src="${u}" alt="مرفق">`).join('')}</div>`:''}</div>`})),
  ...C.map(c=>({d:c.date,ts:0,h:`<div class="e"><b>سلوك متميز: ${esc(c.label)}</b> <span class="tag">+${c.pts}</span><div class="mute">${esc(hijri(c.date))} · ${esc(c.by)}</div></div>`})),
  ...N.map(n=>({d:n.date,ts:0,h:`<div class="e"><b>ملاحظة ${esc(n.role)}</b><div>${esc(n.text)}</div>${n.img?`<div class="thumbs"><img src="${n.img}" alt="مرفق"></div>`:''}<div class="mute">${esc(hijri(n.date))} · ${esc(n.by)}</div></div>`}))].sort((a,b)=>b.d.localeCompare(a.d)||b.ts-a.ts);
@@ -543,7 +548,7 @@ const SG=(cols,i,stamp)=>`<table class="sgt"><tr>${cols.map(([t])=>`<th>${t}</th
 <tr>${cols.map(([t,n,w])=>`<td><span class="k">التوقيع:</span>${w?sigImg(i,w):''}</td>`).join('')}</tr>
 <tr>${cols.map(()=>`<td><span class="k">التاريخ:</span> &nbsp; / &nbsp; / 14هـ</td>`).join('')}</tr></table>`;
 const sLine=s=>`<table class="pf"><tr><th style="width:17%">اسم الطالب</th><td style="width:43%">${esc(s.name)}</td><th style="width:10%">الصف</th><td>${GR[s.grade]||''}</td><th style="width:10%">الفصل</th><td>${esc(s.cls)}</td></tr></table>`;
-const stepsList=i=>`<ol>${i.steps.map((x,k)=>`<li>${esc(x)}${i.done.includes(k)?' ✓':''}</li>`).join('')}${(i.extra||[]).map(x=>`<li>${esc(x.t)}${x.ok?' ✓':''}</li>`).join('')}</ol>`;
+const stepsList=i=>i.hide?'<ol><li>أخذ تعهد خطي على الطالب بعدم التكرار.</li></ol>':`<ol>${i.steps.map((x,k)=>`<li>${esc(x)}${i.done.includes(k)?' ✓':''}</li>`).join('')}${(i.extra||[]).map(x=>`<li>${esc(x.t)}${x.ok?' ✓':''}</li>`).join('')}</ol>`;
 const degName=i=>i.deg==='x'?(i.xdeg?G[i.xdeg].t+' (مصنفة من خارج الدليل)':'خارج الدليل — بانتظار التصنيف'):G[i.deg].t;
 function formHTML(k,i,s){
  const W=S.cfg.wakeel,M=S.cfg.mudeer,sec='';
@@ -557,9 +562,9 @@ function formHTML(k,i,s){
  <h4>شهود الواقعة</h4><table class="pf"><tr><th>م</th><th>الاسم</th><th>الوظيفة</th><th>التوقيع</th></tr>${(i.witness?i.witness.split(/[،,]/):['','','']).map((w,k)=>`<tr><td>${k+1}</td><td>${esc(w.trim())}</td><td></td><td></td></tr>`).join('')}</table>${SG([['الطالب',s.name,'الطالب'],['ولي الأمر','','ولي الأمر'],['مدير المدرسة',M]],i)}${i.imgs.map(u=>`<img src="${u}" alt="" style="max-width:48%;margin:6px">`).join('')}`,
  tch:()=>`${PH(i.date)}<div class="pt">نموذج رصد المعلم لمشكلة سلوكية</div><table class="pf"><tr><th>م</th><th>اسم الطالب</th><th>المشكلة السلوكية</th><th>الدرجة</th><th>الإجراء المتخذ</th><th>التكرار</th><th>الحصة</th><th>التاريخ</th></tr><tr><td>1</td><td>${esc(s.name)}</td><td>${esc(i.prob)}</td><td>${esc(degName(i))}</td><td>${i.pi>=0?'الإجراء '+ORD[i.pi]:'رفع للوكيل'}</td><td>${i.n}</td><td>${esc(i.period||'')}</td><td>${esc(hijri(i.date))}</td></tr></table>${i.notes?`<p><b>ملاحظات:</b> ${esc(i.notes)}</p>`:''}${SG([['المعلم',i.by]],i)}`,
  absT:()=>`${PH(i.date)}<div class="pt">تعهد الالتزام بالحضور</div><p class="bx">أنا الطالب / <b>${esc(s.name)}</b> بالصف <b>${GR[s.grade]} / ${esc(s.cls)}</b><br>أنني تغيبت عن الحضور للمدرسة ${i.exc?'بعذر':'بدون عذر'} لمدة <b>${i.days}</b> يوم بتاريخ ${esc(hijri(i.date))}،<br>وأتعهد بالالتزام بالخطة التربوية والعلاجية المقدمة لتحسين الحضور، وعلى ذلك جرى التوقيع.</p>${SG([['الطالب',s.name,'الطالب'],['ولي الأمر','','ولي الأمر'],['مدير المدرسة',M]],i)}`,
- record:()=>{const L=S.inc.filter(x=>x.sid===s.id&&x.type==='b').sort((a,b)=>a.date.localeCompare(b.date));return `${PH()}<div class="pt">نموذج رصد المشكلات السلوكية</div>${sLine(s)}<table class="pf"><tr><th>المشكلة السلوكية</th><th>نوعها ودرجتها</th><th>تاريخها</th><th>الحسم</th><th>الإجراءات المتخذة</th><th>تاريخ الإجراء</th><th>توقيع الطالب</th><th>توقيع ولي الأمر</th></tr>${L.map(x=>`<tr><td>${esc(x.prob)}</td><td>${esc(degName(x))}</td><td>${esc(hijri(x.date))}</td><td>${x.ded||'—'}</td><td>${[...x.steps.filter((_,k)=>x.done.includes(k)),...(x.extra||[]).filter(e=>e.ok).map(e=>e.t)].map(esc).join('<br>')||'لم تُنفذ بعد'}</td><td></td><td></td><td></td></tr>`).join('')||'<tr><td colspan="8">لا توجد مشكلات مرصودة</td></tr>'}</table>${SG([['وكيل شؤون الطلاب',W],['مدير المدرسة',M]])}`},
+ record:()=>{const L=S.inc.filter(x=>x.sid===s.id&&x.type==='b').sort((a,b)=>a.date.localeCompare(b.date));return `${PH()}<div class="pt">نموذج رصد المشكلات السلوكية</div>${sLine(s)}<table class="pf"><tr><th>المشكلة السلوكية</th><th>نوعها ودرجتها</th><th>تاريخها</th><th>الحسم</th><th>الإجراءات المتخذة</th><th>تاريخ الإجراء</th><th>توقيع الطالب</th><th>توقيع ولي الأمر</th></tr>${L.map(x=>`<tr><td>${esc(x.prob)}</td><td>${esc(degName(x))}</td><td>${esc(hijri(x.date))}</td><td>${x.ded?(x.hide?'مستحق '+x.ded:x.ded):'—'}</td><td>${x.hide?'تعهد خطي':[...x.steps.filter((_,k)=>x.done.includes(k)),...(x.extra||[]).filter(e=>e.ok).map(e=>e.t)].map(esc).join('<br>')||'لم تُنفذ بعد'}</td><td></td><td></td><td></td></tr>`).join('')||'<tr><td colspan="8">لا توجد مشكلات مرصودة</td></tr>'}</table>${SG([['وكيل شؤون الطلاب',W],['مدير المدرسة',M]])}`},
  full:()=>{const sc=scores(s.id),L=S.inc.filter(x=>x.sid===s.id).sort((a,b)=>a.date.localeCompare(b.date));return `${PH(0,1)}<div class="pt">ملف الطالب السلوكي</div>${sLine(s)}${sc.q?'<p>تقدير كيفي (الصف الأول والثاني).</p>':`<table class="pf"><tr><th>درجة السلوك</th><td>${sc.beh} / 100</td><th>حسم</th><td>${sc.bd}</td><th>تعويض</th><td>+${sc.cp}</td><th>المواظبة</th><td>${sc.att} / 100</td></tr></table>`}
- ${L.map(x=>`<table class="pf"><tr><th style="width:24%">${esc(hijri(x.date))}</th><td>${x.type==='a'?`غياب ${x.exc?'بعذر':'بدون عذر'} — ${x.days} يوم`:`${esc(x.prob)} — ${esc(degName(x))} — المرة ${x.n}`}${x.ded?` — حسم ${x.ded}`:''}<br><small>رصد: ${esc(x.by)}</small>${x.notes?`<br>${esc(x.notes)}`:''}<br><small>الإجراءات: ${[...x.steps.map((t,k)=>(x.done.includes(k)?'✓ ':'○ ')+esc(t)),...(x.extra||[]).map(e=>(e.ok?'✓ ':'○ ')+esc(e.t))].join(' | ')}</small>${[...x.hand.filter(h=>!h.sig).map(h=>h.src),...x.imgs].map(u=>`<br><img src="${u}" alt="" style="max-width:60%;margin-top:4px">`).join('')}</td></tr></table>`).join('')}
+ ${L.map(x=>`<table class="pf"><tr><th style="width:24%">${esc(hijri(x.date))}</th><td>${x.type==='a'?`غياب ${x.exc?'بعذر':'بدون عذر'} — ${x.days} يوم`:`${esc(x.prob)} — ${esc(degName(x))} — المرة ${x.n}`}${x.ded?(x.hide?` — مستحق للحسم ${x.ded} (لم يُنفذ)`:` — حسم ${x.ded}`):''}<br><small>رصد: ${esc(x.by)}</small>${x.notes?`<br>${esc(x.notes)}`:''}<br><small>الإجراءات: ${x.hide?'تعهد فقط':[...x.steps.map((t,k)=>(x.done.includes(k)?'✓ ':'○ ')+esc(t)),...(x.extra||[]).map(e=>(e.ok?'✓ ':'○ ')+esc(e.t))].join(' | ')}</small>${[...x.hand.filter(h=>!h.sig).map(h=>h.src),...x.imgs].map(u=>`<br><img src="${u}" alt="" style="max-width:60%;margin-top:4px">`).join('')}</td></tr></table>`).join('')}
  ${S.comp.filter(c=>c.sid===s.id).map(c=>`<p>سلوك متميز: ${esc(c.label)} (+${c.pts}) — ${esc(hijri(c.date))}</p>`).join('')}
  ${(s.notes||[]).map(n=>`<p><b>ملاحظة ${esc(n.role)} (${esc(n.by)}) — ${esc(hijri(n.date))}:</b> ${esc(n.text)}${n.img?`<br><img src="${n.img}" alt="" style="max-width:60%">`:''}</p>`).join('')}${SG([['وكيل شؤون الطلاب',W],['مدير المدرسة',M]])}`}};
  return `<div class="pg">${T[k]()}<div class="pfoot"><span>نماذج قواعد السلوك والمواظبة — ${esc(S.cfg.school)}</span><span>نموذج: ${{taahod:'تعهد سلوكي',ishar:'إشعار ولي الأمر',dawa:'دعوة ولي الأمر',ihala:'إحالة طالب',mahdar:'محضر ضبط واقعة',tch:'رصد المعلم لمشكلة سلوكية',absT:'تعهد الالتزام بالحضور',record:'رصد المشكلات السلوكية',full:'الملف السلوكي للطالب'}[k]}</span></div></div>`}
@@ -588,6 +593,15 @@ $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go
 function renderHead(){$('hIdara').textContent=S.cfg.idara;$('hSchool').textContent=S.cfg.school+' — السلوك والمواظبة';$('hUser').textContent=S.cfg.user||'لم يُكتب الاسم بعد';$('hRole').textContent=ROLES[S.cfg.role]+' ▾';$('hRole').onclick=()=>go('set')}
 window.APP={go};
 boot().then(()=>go(S.cfg.user?'home':'set'));
+/* التشغيل دون إنترنت: البرنامج مخزن في الجوال؛ التحديث لا يُطبق إلا بموافقة المستخدم */
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+ const SWc=navigator.serviceWorker,post=m=>{try{SWc.controller&&SWc.controller.postMessage(m)}catch(e){}};
+ SWc.register('sw.js').catch(()=>{});
+ const showUpd=()=>{if($('upd'))return;const d=document.createElement('div');d.id='upd';d.style.cssText='position:fixed;top:10px;inset-inline:10px;z-index:30;background:#0b6e63;color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 4px 14px rgba(0,0,0,.25)';
+  d.innerHTML='<span style="flex:1 1 180px">يوجد تحديث جديد للبرنامج. بياناتك لن تتأثر.</span><button class="btn s" id="updY" style="flex:none">تحديث الآن</button><button class="btn s" id="updN" style="flex:none;background:none;color:#fff;border-color:rgba(255,255,255,.5)">لاحقاً</button>';
+  document.body.appendChild(d);$('updY').onclick=()=>{post('apply');setTimeout(()=>location.reload(),1500)};$('updN').onclick=()=>d.remove()};
+ SWc.addEventListener('message',e=>{if(e.data==='updated')showUpd();if(e.data==='applied')location.reload()});
+ SWc.ready.then(()=>setTimeout(()=>post('check'),800));document.addEventListener('visibilitychange',()=>{if(!document.hidden)post('check')})}
 }
 </script>
 </body>
